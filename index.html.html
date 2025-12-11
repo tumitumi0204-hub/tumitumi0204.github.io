@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>清风之旅 - Journey of Virtue</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;700&display=swap');
+
+        body { 
+            margin: 0; overflow: hidden; background: #000; 
+            font-family: 'Noto Serif SC', 'Songti SC', serif; 
+        }
+        
+        #container { display: flex; width: 100vw; height: 100vh; }
+        #canvas-container { width: 75%; height: 100%; position: relative; overflow: hidden; cursor: none; }
+
+        /* 右侧工具栏 */
+        #sidebar {
+            width: 25%; height: 100%;
+            background: rgba(8, 20, 24, 0.65);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border-left: 1px solid rgba(128, 203, 196, 0.15);
+            padding: 30px; box-sizing: border-box;
+            color: #eceff1;
+            display: flex; flex-direction: column; gap: 22px;
+            z-index: 10;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.5);
+        }
+
+        h1 { 
+            font-size: 26px; margin: 0 0 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;
+            letter-spacing: 4px; font-weight: 300; text-shadow: 0 0 10px rgba(128,203,196,0.3);
+        }
+        
+        label { display: block; font-size: 12px; margin-bottom: 8px; color: #80cbc4; letter-spacing: 1px; opacity: 0.8; }
+        
+        select, input[type="text"] { 
+            width: 100%; background: rgba(0,0,0,0.25); border: 1px solid #455a64; 
+            color: #fff; padding: 10px; font-family: 'Noto Serif SC', serif; outline: none;
+            transition: 0.3s; border-radius: 2px;
+        }
+        select:focus { border-color: #80cbc4; background: rgba(0,0,0,0.6); }
+        input[type="range"] { width: 100%; accent-color: #80cbc4; cursor: not-allowed; opacity: 0.6; }
+
+        .btn-group { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+        button {
+            background: linear-gradient(135deg, #263238, #37474f);
+            border: 1px solid #546e7a; color: #e0f2f1; padding: 14px;
+            cursor: pointer; letter-spacing: 3px; font-family: 'Noto Serif SC', serif;
+            transition: 0.4s; font-size: 14px; position: relative; overflow: hidden;
+        }
+        button:hover { background: #455a64; border-color: #80cbc4; text-shadow: 0 0 8px #fff; }
+        #shareBtn { background: linear-gradient(135deg, #004d40, #00695c); border-color: #4db6ac; }
+
+        /* 屏幕提示层通用样式 */
+        .overlay-text {
+            position: absolute; width: 100%; text-align: center;
+            pointer-events: none; z-index: 5; transition: opacity 1s;
+        }
+
+        /* 引导提示 */
+        #interaction-hint {
+            top: 45%; color: #b2dfdb; font-size: 24px; letter-spacing: 8px;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8); opacity: 0;
+        }
+        .hint-border {
+            display: inline-block; padding: 20px 50px;
+            border: 1px solid rgba(178,223,219,0.5);
+            background: rgba(0,0,0,0.2); backdrop-filter: blur(5px);
+            animation: pulse 3s infinite;
+        }
+        @keyframes pulse { 0%, 100% { border-color: rgba(178,223,219,0.3); } 50% { border-color: rgba(178,223,219,1); box-shadow: 0 0 15px rgba(178,223,219,0.3); } }
+
+        /* 完成提示 - 修改版：玻璃质感 & 下移 */
+        #completion-hint {
+            top: 65%; /* 下移 */
+            opacity: 0; transform: translateY(20px); transition: 1s all ease-out;
+        }
+        .stamp-mark {
+            display: inline-block;
+            font-size: 36px; font-weight: bold;
+            padding: 15px 40px;
+            transform: rotate(-5deg);
+            
+            /* 玻璃拟态 (Glassmorphism) */
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            
+            /* 文字白色半透明 */
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 0 0 10px rgba(255,255,255,0.4);
+            letter-spacing: 5px;
+        }
+        .stamp-sub {
+            display: block; margin-top: 15px; font-size: 16px; color: rgba(255,255,255,0.7); 
+            letter-spacing: 4px; text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        /* 进度文案跑马灯 */
+        .progress-milestone {
+            position: absolute; right: -300px; top: 30%;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(5px);
+            border-left: 3px solid #80cbc4;
+            padding: 15px 30px;
+            color: #e0f2f1; font-size: 22px; letter-spacing: 2px;
+            z-index: 4; font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            /* 初始状态由JS控制 GSAP */
+        }
+
+        .recording-indicator { color: #ef5350; display: none; margin-left: 10px; animation: blink 1s infinite; font-size: 12px; }
+        @keyframes blink { 50% { opacity: 0; } }
+    </style>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.9.1/gsap.min.js"></script>
+</head>
+<body>
+
+<div id="container">
+    <div id="canvas-container">
+        <!-- 引导提示 -->
+        <div id="interaction-hint" class="overlay-text">
+            <div class="hint-border">长按画面 铸造印章</div>
+        </div>
+        
+        <!-- 进度文案容器 -->
+        <div id="milestone-text" class="progress-milestone"></div>
+
+        <!-- 完成提示 -->
+        <div id="completion-hint" class="overlay-text">
+            <div class="stamp-mark">印章已成</div>
+            <span class="stamp-sub">浩然气韵 · 独运匠心</span>
+        </div>
+    </div>
+    
+    <div id="sidebar">
+        <h1>清风之旅 <span class="recording-indicator">● REC</span></h1>
+        
+        <div>
+            <label>环境意象 (Environment)</label>
+            <select id="bgSelect">
+                <option value="mountain">千岩竞秀 (Mountain)</option>
+                <option value="water">上善若水 (Water)</option>
+                <option value="bamboo">虚怀若谷 (Bamboo)</option>
+            </select>
+        </div>
+
+        <div>
+            <label>玉质色泽 (Jade Tone)</label>
+            <input type="color" id="themeColor" value="#80cbc4">
+        </div>
+
+        <div>
+            <label>雕刻进度 (Progress)</label>
+            <input type="range" id="carvingDisplay" min="0" max="1" step="0.01" value="0" disabled>
+        </div>
+
+        <div>
+            <label>刻印铭文 (Inscription)</label>
+            <select id="blessingSelect">
+                <option value="两袖清风">两袖清风</option>
+                <option value="浩然正气">浩然正气</option>
+                <option value="宁静致远">宁静致远</option>
+                <option value="厚德载物">厚德载物</option>
+                <option value="大公无私">大公无私</option>
+            </select>
+        </div>
+
+        <div class="btn-group">
+            <button id="recordBtn">录制雕刻过程</button>
+            <button id="shareBtn">生成专属海报</button>
+        </div>
+    </div>
+</div>
+
+<script>
+class VirtuousSealApp {
+    constructor() {
+        this.container = document.getElementById('canvas-container');
+        this.hint = document.getElementById('interaction-hint');
+        this.completeHint = document.getElementById('completion-hint');
+        this.milestoneBox = document.getElementById('milestone-text');
+        this.clock = new THREE.Clock();
+        
+        this.params = {
+            progress: 0.0,
+            isPressing: false,
+            hasStarted: false,
+            isFinished: false,
+            color: new THREE.Color(0x80cbc4),
+            bgColor: new THREE.Color(0x000000), 
+        };
+
+        // 记录里程碑触发状态
+        this.milestones = {
+            30: { triggered: false, text: "—— 心如止水，乱则不明 ——" },
+            60: { triggered: false, text: "—— 正心修身，守正不移 ——" },
+            90: { triggered: false, text: "—— 清风峻节，天地浩然 ——" }
+        };
+
+        this.objects = {
+            seal: null, bgParticles: null, knife: null, text: null, rays: null, sparks: null
+        };
+
+        this.sparkData = {
+            positions: new Float32Array(300 * 3),
+            velocities: [],
+            life: new Float32Array(300),
+            count: 300
+        };
+
+        this.mouse = new THREE.Vector2();
+        this.raycaster = new THREE.Raycaster();
+        this.knifeBaseRotation = { x: -Math.PI/6, z: Math.PI/6 };
+        
+        this.mediaRecorder = null;
+        this.recordedChunks = [];
+        this.isRecording = false;
+
+        this.init();
+    }
+
+    init() {
+        this.scene = new THREE.Scene();
+        this.scene.background = this.params.bgColor;
+        this.scene.fog = new THREE.FogExp2(this.params.bgColor, 0.02);
+
+        this.camera = new THREE.PerspectiveCamera(60, this.container.offsetWidth / this.container.offsetHeight, 0.1, 1000);
+        this.camera.position.set(0, 3, 22);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+        this.renderer.setSize(this.container.offsetWidth, this.container.offsetHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.container.appendChild(this.renderer.domElement);
+
+        const ambLight = new THREE.AmbientLight(0xffffff, 0.4);
+        this.scene.add(ambLight);
+        const dirLight = new THREE.DirectionalLight(0xcceeee, 1.2);
+        dirLight.position.set(10, 15, 10);
+        this.scene.add(dirLight);
+        const rimLight = new THREE.SpotLight(0x00ffcc, 1.5);
+        rimLight.position.set(-15, 5, -5);
+        rimLight.lookAt(0,0,0);
+        this.scene.add(rimLight);
+
+        this.createGodRays();
+        this.createEnvironment('mountain');
+        this.createSealParticles();
+        this.createGlassKnife();
+        this.createSparks();
+        this.create3DText();
+
+        this.setupEvents();
+        this.playIntro();
+        this.animate();
+    }
+
+    playIntro() {
+        gsap.to(this.camera.position, { z: 12, y: 2, duration: 6, ease: "power2.inOut", onComplete: () => {
+            if(!this.params.hasStarted) this.hint.style.opacity = 1;
+        }});
+        const start = {r:0, g:0, b:0};
+        const end = {r:5, g:25, b:28};
+        gsap.to(start, {r:end.r, g:end.g, b:end.b, duration: 6, onUpdate: ()=>{
+            const col = new THREE.Color(`rgb(${Math.round(start.r)},${Math.round(start.g)},${Math.round(start.b)})`);
+            this.scene.background = col;
+            this.scene.fog.color = col;
+        }});
+    }
+
+    // --- 核心物体 ---
+    createGodRays() {
+        const geo = new THREE.CylinderGeometry(3, 8, 45, 16, 1, true);
+        geo.translate(0, -10, 0); geo.rotateZ(-Math.PI/6); geo.rotateX(-Math.PI/8);
+        const mat = new THREE.ShaderMaterial({
+            uniforms: { uTime: {value:0}, uColor: {value: new THREE.Color(0xb2dfdb)} },
+            vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+            fragmentShader: `uniform vec3 uColor; uniform float uTime; varying vec2 vUv; 
+                void main(){ float noise=sin(vUv.y*30.0-uTime)*0.05; float alpha=(1.0-vUv.y)*0.12+noise; gl_FragColor=vec4(uColor, alpha); }`,
+            transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+        });
+        this.objects.rays = new THREE.Mesh(geo, mat);
+        this.objects.rays.position.set(-5, 15, -5);
+        this.scene.add(this.objects.rays);
+    }
+
+    createSealParticles() {
+        const points = [];
+        const addGeo = (geo, offset) => {
+            const pos = geo.attributes.position;
+            for(let i=0; i<pos.count; i++) points.push(new THREE.Vector3().fromBufferAttribute(pos, i).add(offset));
+        };
+        addGeo(new THREE.BoxGeometry(4,3,4, 30,20,30), new THREE.Vector3(0,0,0));
+        const knot = new THREE.TorusKnotGeometry(1.2,0.35,100,16); knot.rotateX(-Math.PI/2);
+        addGeo(knot, new THREE.Vector3(0,2.5,0));
+
+        const count = points.length;
+        const targetPos = new Float32Array(count*3);
+        const startPos = new Float32Array(count*3);
+        const randoms = new Float32Array(count);
+
+        for(let i=0; i<count; i++) {
+            targetPos[i*3]=points[i].x; targetPos[i*3+1]=points[i].y; targetPos[i*3+2]=points[i].z;
+            const r = 20 + Math.random()*15; const theta=Math.random()*6.28; const phi=Math.acos(2*Math.random()-1);
+            startPos[i*3]=r*Math.sin(phi)*Math.cos(theta); startPos[i*3+1]=r*Math.sin(phi)*Math.sin(theta); startPos[i*3+2]=r*Math.cos(phi);
+            randoms[i]=Math.random();
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(targetPos, 3));
+        geo.setAttribute('aStartPos', new THREE.BufferAttribute(startPos, 3));
+        geo.setAttribute('aRandom', new THREE.BufferAttribute(randoms, 1));
+        
+        const mat = new THREE.ShaderMaterial({
+            uniforms: { uTime:{value:0}, uProgress:{value:0}, uColor:{value:this.params.color} },
+            vertexShader: `
+                uniform float uTime; uniform float uProgress; attribute vec3 aStartPos; attribute float aRandom; varying float vAlpha;
+                void main(){
+                    float individualProgress = smoothstep(0.0+aRandom*0.3, 1.0, uProgress*1.3);
+                    vec3 pos = mix(aStartPos, position, individualProgress);
+                    float breath = sin(uTime*1.5+pos.y)*0.08*individualProgress;
+                    pos += normalize(pos)*breath;
+                    if(individualProgress<0.9) { pos.x+=sin(uTime+aRandom*10.0)*0.1; pos.y+=cos(uTime*0.8)*0.1; }
+                    vec4 mv = modelViewMatrix*vec4(pos,1.0);
+                    gl_PointSize = (4.0*(1.0-individualProgress*0.4)+2.0)*(15.0/-mv.z);
+                    gl_Position = projectionMatrix*mv;
+                    vAlpha = 0.2 + 0.8*individualProgress;
+                }
+            `,
+            fragmentShader: `uniform vec3 uColor; varying float vAlpha; void main(){ if(distance(gl_PointCoord,vec2(0.5))>0.5)discard; gl_FragColor=vec4(uColor,vAlpha); }`,
+            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+        });
+        this.objects.seal = new THREE.Points(geo, mat);
+        this.scene.add(this.objects.seal);
+    }
+
+    createGlassKnife() {
+        const grp = new THREE.Group();
+        const mat = new THREE.MeshPhysicalMaterial({
+            color:0xe0f7fa, metalness:0.9, roughness:0.2, transmission:0.5, thickness:2, clearcoat:1
+        });
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.2,2.5,6), mat); handle.position.y=1.25;
+        const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.02,0.8,6), mat); 
+        blade.scale.set(1,1,0.3); blade.position.y=-0.4;
+        grp.add(handle, blade);
+        grp.rotation.set(this.knifeBaseRotation.x, 0, this.knifeBaseRotation.z);
+        this.scene.add(grp);
+        this.objects.knife = grp;
+    }
+
+    createSparks() {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(this.sparkData.positions, 3));
+        const mat = new THREE.PointsMaterial({color:0xffffff, size:0.6, transparent:true, opacity:0.8, blending:THREE.AdditiveBlending, depthWrite:false});
+        this.objects.sparks = new THREE.Points(geo, mat);
+        this.scene.add(this.objects.sparks);
+        for(let i=0; i<300; i++) this.sparkData.life[i]=0;
+    }
+
+    createEnvironment(type) {
+        if(this.objects.bgParticles) this.scene.remove(this.objects.bgParticles);
+        const pos = [];
+        if(type==='mountain'){
+            for(let x=0; x<120; x++) for(let z=0; z<120; z++) {
+                const u=(x/120-0.5)*90, v=(z/120-0.5)*60-10;
+                let y = Math.sin(u*0.08)*4 + Math.cos(v*0.1)*3 + Math.sin(u*0.2+v*0.2)*2;
+                y = Math.max(-8, y*2-8);
+                if(Math.random()>0.4) pos.push(u,y,v);
+            }
+        } else if(type==='water'){
+            for(let i=0;i<12000;i++) pos.push((Math.random()-0.5)*70, -8+(Math.random()*3), (Math.random()-0.5)*70);
+        } else {
+            for(let i=0;i<80;i++) {
+                const bx=(Math.random()-0.5)*80, bz=(Math.random()-0.5)*50-10, h=15+Math.random()*10;
+                for(let y=0;y<h;y+=0.3) for(let a=0;a<6.28;a+=2) if(Math.random()>0.2) pos.push(bx+Math.cos(a)*0.3, y-10, bz+Math.sin(a)*0.3);
+            }
+        }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+        const mat = new THREE.ShaderMaterial({
+            uniforms: { uTime:{value:0}, uType:{value:type==='water'?1:0}, uColor:{value:new THREE.Color(0x546e7a)} },
+            vertexShader: `uniform float uTime; uniform float uType; varying float vY; void main(){ vec3 p=position; 
+                if(uType>0.5) p.y+=sin(p.x*0.3+uTime)*0.8*cos(p.z*0.2+uTime); vY=p.y;
+                gl_PointSize=2.5*(15.0/- (modelViewMatrix*vec4(p,1.0)).z); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }`,
+            fragmentShader: `uniform vec3 uColor; varying float vY; void main(){ if(distance(gl_PointCoord,vec2(0.5))>0.5)discard; gl_FragColor=vec4(uColor+vY*0.02, 0.5-(gl_FragCoord.z*0.001)); }`,
+            transparent:true, blending:THREE.AdditiveBlending, depthWrite:false
+        });
+        this.objects.bgParticles = new THREE.Points(geo, mat);
+        this.scene.add(this.objects.bgParticles);
+    }
+
+    create3DText() {
+        if(this.objects.text) this.camera.remove(this.objects.text);
+        const text = document.getElementById('blessingSelect').value;
+        const cvs = document.createElement('canvas'); cvs.width=512; cvs.height=256; 
+        const ctx = cvs.getContext('2d');
+        ctx.font = 'bold 50px "Noto Serif SC", serif';
+        ctx.fillStyle = '#e0f2f1'; ctx.textAlign = 'left'; 
+        ctx.shadowBlur=10; ctx.shadowColor='rgba(128,203,196,0.8)';
+        ctx.fillText(text, 20, 100);
+        ctx.font = '30px "Noto Serif SC", serif'; ctx.fillStyle = '#b2dfdb'; ctx.shadowBlur=0;
+        ctx.fillText("—— 清风之旅", 20, 150);
+
+        const tex = new THREE.CanvasTexture(cvs);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true}));
+        sprite.scale.set(6, 3, 1);
+        sprite.position.set(-4, 4.5, -10);
+        this.camera.add(sprite);
+        this.scene.add(this.camera);
+        this.objects.text = sprite;
+    }
+
+    setupEvents() {
+        const cvs = this.renderer.domElement;
+        const onMove = (x,y) => {
+            const r = cvs.getBoundingClientRect();
+            this.mouse.x = ((x-r.left)/r.width)*2-1; this.mouse.y = -((y-r.top)/r.height)*2+1;
+        };
+        cvs.addEventListener('mousemove', e=>onMove(e.clientX, e.clientY));
+        
+        const start = () => { 
+            this.params.isPressing = true; 
+            if(!this.params.hasStarted) {
+                this.params.hasStarted = true;
+                this.hint.style.opacity = 0; 
+            }
+        };
+        const end = () => this.params.isPressing = false;
+        cvs.addEventListener('mousedown', start); cvs.addEventListener('mouseup', end); cvs.addEventListener('mouseleave', end);
+
+        document.getElementById('bgSelect').addEventListener('change', e=>this.createEnvironment(e.target.value));
+        document.getElementById('themeColor').addEventListener('input', e=>{
+            this.params.color.set(e.target.value);
+            if(this.objects.seal) this.objects.seal.material.uniforms.uColor.value=this.params.color;
+        });
+        document.getElementById('blessingSelect').addEventListener('change', ()=>this.create3DText());
+        document.getElementById('recordBtn').addEventListener('click', ()=>this.toggleRecording());
+        document.getElementById('shareBtn').addEventListener('click', ()=>this.generatePoster());
+        
+        window.addEventListener('resize', ()=>{
+            this.camera.aspect = this.container.offsetWidth / this.container.offsetHeight;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(this.container.offsetWidth, this.container.offsetHeight);
+        });
+    }
+
+    // --- 文案跑马灯 ---
+    showMilestone(text) {
+        this.milestoneBox.textContent = text;
+        // 动画：从右飞入 -> 停留 -> 消失
+        const tl = gsap.timeline();
+        tl.to(this.milestoneBox, { right: 20, opacity: 1, duration: 1, ease: "power2.out" })
+          .to(this.milestoneBox, { right: 20, opacity: 1, duration: 2 }) // 停留
+          .to(this.milestoneBox, { right: -500, opacity: 0, duration: 1, ease: "power2.in" });
+    }
+
+    // --- 海报生成 ---
+    generatePoster() {
+        this.renderer.render(this.scene, this.camera);
+        const poster = document.createElement('canvas'); poster.width = 1080; poster.height = 1920; 
+        const ctx = poster.getContext('2d');
+        ctx.fillStyle = '#051416'; ctx.fillRect(0,0, poster.width, poster.height);
+        
+        const glCanvas = this.renderer.domElement;
+        const aspect = glCanvas.width / glCanvas.height;
+        let drawW = poster.width; let drawH = poster.width / aspect;
+        if(drawH < poster.height * 0.7) { drawH = poster.height * 0.7; drawW = drawH * aspect; }
+        ctx.drawImage(glCanvas, (poster.width - drawW)/2, 200, drawW, drawH);
+
+        ctx.strokeStyle = '#80cbc4'; ctx.lineWidth = 4;
+        ctx.strokeRect(40, 40, poster.width-80, poster.height-80);
+        
+        ctx.textAlign = 'center'; ctx.fillStyle = '#e0f2f1';
+        ctx.font = 'bold 80px "Noto Serif SC", serif'; ctx.fillText("清 风 之 旅", poster.width/2, 160);
+        
+        const blessing = document.getElementById('blessingSelect').value;
+        ctx.font = 'bold 100px "Noto Serif SC", serif'; ctx.fillStyle = '#80cbc4';
+        ctx.fillText(blessing, poster.width/2, poster.height - 350);
+        
+        const date = new Date();
+        const dateStr = `${date.getFullYear()} . ${date.getMonth()+1} . ${date.getDate()}`;
+        ctx.font = '40px "Noto Serif SC", serif'; ctx.fillStyle = '#546e7a';
+        ctx.fillText(dateStr + " | 专属印章留念", poster.width/2, poster.height - 200);
+
+        const url = poster.toDataURL('image/png');
+        const a = document.createElement('a'); a.href = url; a.download = 'journey_poster.png'; a.click();
+    }
+
+    toggleRecording() {
+        const btn = document.getElementById('recordBtn');
+        const ind = document.querySelector('.recording-indicator');
+        if(this.isRecording) {
+            this.mediaRecorder.stop(); this.isRecording=false;
+            btn.textContent = "录制雕刻过程"; btn.style.background = ""; ind.style.display='none';
+        } else {
+            const stream = this.renderer.domElement.captureStream(30);
+            this.mediaRecorder = new MediaRecorder(stream, {mimeType:'video/webm; codecs=vp9'});
+            this.recordedChunks = [];
+            this.mediaRecorder.ondataavailable = e => { if(e.data.size>0) this.recordedChunks.push(e.data); };
+            this.mediaRecorder.onstop = () => {
+                const blob = new Blob(this.recordedChunks, {type:'video/webm'});
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href=url; a.download='virtue_seal.webm'; a.click();
+            };
+            this.mediaRecorder.start(); this.isRecording=true;
+            btn.textContent = "停止并保存"; btn.style.background = "#b71c1c"; ind.style.display='inline';
+        }
+    }
+
+    spawnSparks(pos) {
+        let n=5; 
+        for(let i=0; i<300; i++){
+            if(n<=0) break;
+            if(this.sparkData.life[i]<=0){
+                this.sparkData.life[i]=1;
+                this.sparkData.positions[i*3]=pos.x+(Math.random()-0.5)*0.2;
+                this.sparkData.positions[i*3+1]=pos.y+(Math.random()-0.5)*0.2;
+                this.sparkData.positions[i*3+2]=pos.z+(Math.random()-0.5)*0.2;
+                this.sparkData.velocities[i]=new THREE.Vector3((Math.random()-0.5)*0.6, Math.random()*0.6, (Math.random()-0.5)*0.6);
+                n--;
+            }
+        }
+        this.objects.sparks.geometry.attributes.position.needsUpdate=true;
+    }
+    updateSparks() {
+        const pos = this.sparkData.positions;
+        for(let i=0; i<300; i++){
+            if(this.sparkData.life[i]>0){
+                this.sparkData.life[i]-=0.04;
+                pos[i*3]+=this.sparkData.velocities[i].x; pos[i*3+1]+=this.sparkData.velocities[i].y; pos[i*3+2]+=this.sparkData.velocities[i].z;
+                this.sparkData.velocities[i].y-=0.02;
+            } else pos[i*3]=9999;
+        }
+        this.objects.sparks.geometry.attributes.position.needsUpdate=true;
+    }
+
+    animate() {
+        requestAnimationFrame(this.animate.bind(this));
+        const dt = this.clock.getDelta();
+        const time = this.clock.getElapsedTime();
+
+        // 1. 进度逻辑
+        if (this.params.isPressing && !this.params.isFinished) {
+            this.params.progress = Math.min(1, this.params.progress + dt * 0.4);
+        }
+        document.getElementById('carvingDisplay').value = this.params.progress;
+
+        // 2. 里程碑文案触发
+        const pct = this.params.progress * 100;
+        if (pct >= 30 && !this.milestones[30].triggered) { this.showMilestone(this.milestones[30].text); this.milestones[30].triggered = true; }
+        if (pct >= 60 && !this.milestones[60].triggered) { this.showMilestone(this.milestones[60].text); this.milestones[60].triggered = true; }
+        if (pct >= 90 && !this.milestones[90].triggered) { this.showMilestone(this.milestones[90].text); this.milestones[90].triggered = true; }
+
+        // 3. 完成检测与缩放特效
+        if (this.params.progress >= 0.99 && !this.params.isFinished) {
+            this.params.isFinished = true;
+            this.completeHint.style.opacity = 1;
+            this.completeHint.style.transform = 'translateY(0)';
+            
+            // GSAP 弹跳放大效果
+            gsap.to(this.objects.seal.scale, {
+                x: 1.5, y: 1.5, z: 1.5,
+                duration: 1.5,
+                ease: "elastic.out(1, 0.5)"
+            });
+        }
+
+        // 4. 运镜
+        if (this.params.hasStarted) {
+            const angle = time * 0.15; 
+            const radius = 22 + Math.sin(time * 0.2) * 2; 
+            const targetX = Math.sin(angle) * radius;
+            const targetZ = Math.cos(angle) * radius;
+            this.camera.position.x += (targetX - this.camera.position.x) * 0.05;
+            this.camera.position.z += (targetZ - this.camera.position.z) * 0.05;
+            this.camera.lookAt(0, 0, 0);
+        }
+
+        if (this.objects.seal) {
+            this.objects.seal.material.uniforms.uTime.value = time;
+            this.objects.seal.material.uniforms.uProgress.value = this.params.progress;
+            this.objects.seal.rotation.y = time * 0.05;
+        }
+        if (this.objects.bgParticles) this.objects.bgParticles.material.uniforms.uTime.value = time;
+        if (this.objects.rays) this.objects.rays.material.uniforms.uTime.value = time;
+
+        if (this.objects.knife) {
+            this.raycaster.setFromCamera(this.mouse, this.camera);
+            const target = new THREE.Vector3();
+            const dist = 18; 
+            target.copy(this.camera.position).add(this.raycaster.ray.direction.multiplyScalar(dist));
+            this.objects.knife.position.lerp(target, 0.15);
+            this.objects.knife.lookAt(0,0,0); 
+            this.objects.knife.rotateX(-Math.PI/2); 
+            this.objects.knife.rotateZ(Math.PI/6);
+
+            // 震动仅在未完成时触发
+            if (this.params.isPressing && !this.params.isFinished) {
+                this.objects.knife.rotateZ(Math.sin(time*40)*0.1);
+                this.spawnSparks(this.objects.knife.position.clone().add(new THREE.Vector3(0,-0.8,0)));
+            } else if (this.params.isFinished) {
+                // 完成后刻刀缓慢移开或静止
+                this.objects.knife.position.y += Math.sin(time)*0.01; // 悬浮
+            }
+        }
+        this.updateSparks();
+
+        this.renderer.render(this.scene, this.camera);
+    }
+}
+
+window.onload = () => new VirtuousSealApp();
+</script>
+</body>
+</html>
